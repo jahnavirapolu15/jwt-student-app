@@ -7,13 +7,16 @@ const API = "https://jwt-student-app-50v5.onrender.com/api";
 function App() {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
+
     const [token, setToken] = useState(
         localStorage.getItem("token") || ""
     );
+
     const [students, setStudents] = useState([]);
     const [name, setName] = useState("");
     const [course, setCourse] = useState("");
     const [message, setMessage] = useState("");
+    const [editingId, setEditingId] = useState(null);
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -33,7 +36,7 @@ function App() {
             await fetchStudents(receivedToken);
 
         } catch (error) {
-            setMessage(
+            alert(
                 error.response?.data?.message || "Login failed"
             );
         }
@@ -53,7 +56,7 @@ function App() {
             setStudents(response.data.students);
 
         } catch (error) {
-            setMessage(
+            alert(
                 error.response?.data?.message ||
                 "Unable to fetch students"
             );
@@ -64,31 +67,71 @@ function App() {
         e.preventDefault();
 
         try {
-            await axios.post(
-                `${API}/students`,
-                { name, course },
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
+            if (editingId !== null) {
+
+                await axios.put(
+                    `${API}/students/${editingId}`,
+                    { name, course },
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
                     }
-                }
-            );
+                );
+
+                alert("Student updated successfully!");
+
+            } else {
+
+                await axios.post(
+                    `${API}/students`,
+                    { name, course },
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                alert("Student added successfully!");
+            }
 
             setName("");
             setCourse("");
-            setMessage("Student added successfully!");
+            setEditingId(null);
 
             await fetchStudents();
 
         } catch (error) {
             alert(
                 error.response?.data?.message ||
-                "Unable to add student"
+                "Unable to save student"
             );
         }
     };
 
+    const editStudent = (student) => {
+        setEditingId(student.id);
+        setName(student.name);
+        setCourse(student.course);
+    };
+
+    const cancelEdit = () => {
+        setEditingId(null);
+        setName("");
+        setCourse("");
+    };
+
     const deleteStudent = async (id) => {
+
+        const confirmDelete = window.confirm(
+            "Are you sure you want to delete this student?"
+        );
+
+        if (!confirmDelete) {
+            return;
+        }
+
         try {
             await axios.delete(
                 `${API}/students/${id}`,
@@ -100,11 +143,12 @@ function App() {
             );
 
             await fetchStudents();
-            setMessage("Student deleted successfully!");
+            alert("Student deleted successfully!");
 
         } catch (error) {
-            setMessage(
-                error.response?.data?.message || "Delete failed"
+            alert(
+                error.response?.data?.message ||
+                "Delete failed"
             );
         }
     };
@@ -114,16 +158,20 @@ function App() {
         setToken("");
         setStudents([]);
         setMessage("Logged out successfully");
+        cancelEdit();
     };
 
     return (
         <div className="container">
+
             <h1>Secure Student Management</h1>
 
             <p className="message">{message}</p>
 
             {!token ? (
+
                 <form onSubmit={handleLogin} className="login">
+
                     <h2>User Login</h2>
 
                     <input
@@ -143,9 +191,13 @@ function App() {
                     />
 
                     <button type="submit">Login</button>
+
                 </form>
+
             ) : (
+
                 <div>
+
                     <h2>Student Dashboard</h2>
 
                     <p>JWT Authentication Successful!</p>
@@ -157,7 +209,12 @@ function App() {
                     </button>
 
                     <form onSubmit={addStudent} className="add-form">
-                        <h3>Add New Student</h3>
+
+                        <h3>
+                            {editingId !== null
+                                ? "Edit Student"
+                                : "Add New Student"}
+                        </h3>
 
                         <input
                             placeholder="Student Name"
@@ -173,12 +230,27 @@ function App() {
                             required
                         />
 
-                        <button type="submit">Add Student</button>
+                        <button type="submit">
+                            {editingId !== null
+                                ? "Update Student"
+                                : "Add Student"}
+                        </button>
+
+                        {editingId !== null && (
+                            <button
+                                type="button"
+                                onClick={cancelEdit}
+                            >
+                                Cancel
+                            </button>
+                        )}
+
                     </form>
 
                     <h3>Student List</h3>
 
                     <table>
+
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -189,12 +261,25 @@ function App() {
                         </thead>
 
                         <tbody>
+
                             {students.map(student => (
+
                                 <tr key={student.id}>
+
                                     <td>{student.id}</td>
                                     <td>{student.name}</td>
                                     <td>{student.course}</td>
+
                                     <td>
+
+                                        <button
+                                            onClick={() =>
+                                                editStudent(student)
+                                            }
+                                        >
+                                            Edit
+                                        </button>
+
                                         <button
                                             onClick={() =>
                                                 deleteStudent(student.id)
@@ -202,13 +287,21 @@ function App() {
                                         >
                                             Delete
                                         </button>
+
                                     </td>
+
                                 </tr>
+
                             ))}
+
                         </tbody>
+
                     </table>
+
                 </div>
+
             )}
+
         </div>
     );
 }
