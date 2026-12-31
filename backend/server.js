@@ -32,44 +32,39 @@ async function initializeUser() {
     });
 }
  
-// POST /api/login - public login endpoint
-app.post("/api/login", async (req, res) => {
-    const { username, password } = req.body;
- 
-    const user = users.find(u => u.username === username);
- 
-    if (!user) {
-        return res.status(401).json({
-            message: "Invalid username or password"
+app.post("/api/students", verifyToken, (req, res) => {
+    const { name, course } = req.body;
+
+    if (!name || !course) {
+        return res.status(400).json({
+            message: "Name and course are required"
         });
     }
- 
-    const validPassword = await bcrypt.compare(
-        password,
-        user.password
+
+    // Check for duplicate students
+    const existingStudent = students.find(
+        s =>
+            s.name.trim().toLowerCase() === name.trim().toLowerCase() &&
+            s.course.trim().toLowerCase() === course.trim().toLowerCase()
     );
- 
-    if (!validPassword) {
-        return res.status(401).json({
-            message: "Invalid username or password"
+
+    if (existingStudent) {
+        return res.status(409).json({
+            message: "Student with the same name and course already exists!"
         });
     }
- 
-    const token = jwt.sign(
-        {
-            id: user.id,
-            username: user.username
-        },
-        process.env.JWT_SECRET,
-        {
-            expiresIn: process.env.JWT_EXPIRES_IN || "1h"
-        }
-    );
- 
-    res.json({
-        message: "Login successful",
-        token: token,
-        username: user.username
+
+    const newStudent = {
+        id: Date.now(),
+        name,
+        course
+    };
+
+    students.push(newStudent);
+
+    res.status(201).json({
+        message: "Student added successfully",
+        student: newStudent
     });
 });
  
